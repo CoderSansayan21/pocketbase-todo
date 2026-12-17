@@ -173,6 +173,9 @@ export default function TodoForm({ onCreated }: TodoFormProps) {
               type="date"
               value={dueDate}
               ref={dueDateInputRef}
+              onFocus={(event) => {
+                event.currentTarget.min = getTodayDate();
+              }}
               onChange={(event) => setDueDate(event.target.value)}
               disabled={isSubmitting}
               className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"

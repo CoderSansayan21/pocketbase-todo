@@ -105,7 +105,7 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
     if (dueDateInputRef.current) {
       dueDateInputRef.current.min = getTodayDate();
     }
-  }, []);
+  }, [editingId]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -485,6 +485,9 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
                         type="date"
                         value={editDueDate}
                         ref={dueDateInputRef}
+                        onFocus={(event) => {
+                          event.currentTarget.min = getTodayDate();
+                        }}
                         onChange={(event) => setEditDueDate(event.target.value)}
                         disabled={isUpdating}
                         className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
@@ -553,11 +556,22 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
                     >
                       {todo.priority.charAt(0).toUpperCase() + todo.priority.slice(1)} priority
                     </span>
-                    {todo.due_date && (
-                      <span className="rounded-full border border-slate-700 bg-slate-950/40 px-2.5 py-1 text-xs text-slate-400">
-                        Due {formatDueDate(todo.due_date)}
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950/40 px-2.5 py-1 text-xs text-slate-400">
+                      <svg
+                        aria-hidden="true"
+                        className="size-3.5 text-slate-500"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                      >
+                        <rect x="3" y="4.5" width="18" height="16" rx="2" />
+                        <path d="M16 2.5v4M8 2.5v4M3 9.5h18" />
+                      </svg>
+                      {todo.due_date
+                        ? `Due ${formatDueDate(todo.due_date)}`
+                        : "No due date"}
+                    </span>
                   </div>
 
                   <div className="mt-4 flex flex-col gap-2 border-t border-slate-800 pt-4 sm:flex-row">
