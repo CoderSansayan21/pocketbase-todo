@@ -11,6 +11,12 @@ type TodoListProps = {
 
 type StatusFilter = "all" | "pending" | "completed";
 
+const filterOptions: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "pending", label: "Pending" },
+  { value: "completed", label: "Completed" },
+];
+
 export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -94,9 +100,7 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
       });
 
       setTodos((currentTodos) =>
-        currentTodos.map((todo) =>
-          todo.id === todoId ? updatedTodo : todo,
-        ),
+        currentTodos.map((todo) => (todo.id === todoId ? updatedTodo : todo)),
       );
       setEditingId(null);
       onUpdated?.();
@@ -151,123 +155,166 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
   });
 
   return (
-    <section className="flex w-full max-w-md flex-col gap-4" aria-live="polite">
-      <h2 className="text-xl font-semibold text-black dark:text-zinc-50">
-        Todos
-      </h2>
+    <section className="min-w-0 space-y-5" aria-live="polite">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-400">
+            Overview
+          </p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-white">
+            Your todos
+          </h2>
+        </div>
+        {!isLoading && !error && todos.length > 0 && (
+          <span className="text-sm text-slate-500">
+            {todos.length} {todos.length === 1 ? "task" : "tasks"}
+          </span>
+        )}
+      </div>
 
-      <div className="flex flex-col gap-3">
-        <label className="flex flex-col gap-2 text-sm font-medium text-black dark:text-zinc-50">
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 shadow-xl shadow-black/10 sm:p-5">
+        <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
           Search todos
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search by title or description"
-            className="rounded-lg border border-black/[.12] bg-transparent px-3 py-2 font-normal outline-none focus:border-black dark:border-white/[.2] dark:focus:border-white"
-          />
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500" aria-hidden="true">
+              ⌕
+            </span>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search by title or description"
+              className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 py-2 pl-9 pr-3.5 text-sm text-white outline-none transition placeholder:text-slate-600 hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15"
+            />
+          </div>
         </label>
 
-        <div className="flex flex-wrap gap-2" aria-label="Filter todos">
-          {(["all", "pending", "completed"] as const).map((filter) => (
+        <div className="mt-4 flex flex-wrap gap-2" aria-label="Filter todos">
+          {filterOptions.map((filter) => (
             <button
-              key={filter}
+              key={filter.value}
               type="button"
-              onClick={() => setStatusFilter(filter)}
-              aria-pressed={statusFilter === filter}
-              className={`rounded-lg border px-3 py-2 text-sm font-medium capitalize transition-opacity hover:opacity-80 ${
-                statusFilter === filter
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-black/[.12] text-black dark:border-white/[.2] dark:text-zinc-50"
+              onClick={() => setStatusFilter(filter.value)}
+              aria-pressed={statusFilter === filter.value}
+              className={`min-h-10 rounded-lg border px-3.5 text-sm font-medium transition focus:outline-none focus:ring-4 focus:ring-indigo-400/20 ${
+                statusFilter === filter.value
+                  ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-200"
+                  : "border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-200"
               }`}
             >
-              {filter}
+              {filter.label}
             </button>
           ))}
         </div>
       </div>
 
       {isLoading && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Loading todos...
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-400">
+          <div className="mb-3 h-3 w-24 animate-pulse rounded bg-slate-800" />
+          <div className="h-3 w-2/3 animate-pulse rounded bg-slate-800" />
+          <p className="mt-4">Loading your todos...</p>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          {error}
         </p>
       )}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      {deleteError && <p className="text-sm text-red-600">{deleteError}</p>}
+      {deleteError && (
+        <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          {deleteError}
+        </p>
+      )}
 
       {!isLoading && !error && todos.length === 0 && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          No todos yet.
-        </p>
+        <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/30 px-5 py-10 text-center">
+          <p className="text-base font-medium text-slate-200">No todos yet</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Create your first task to get started.
+          </p>
+        </div>
       )}
 
       {!isLoading && !error && todos.length > 0 && filteredTodos.length === 0 && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          No matching todos found.
-        </p>
+        <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/30 px-5 py-10 text-center">
+          <p className="text-base font-medium text-slate-200">
+            No matching todos
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            Try a different search or status filter.
+          </p>
+        </div>
       )}
 
       {!isLoading && !error && filteredTodos.length > 0 && (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid gap-3" aria-label="Todo items">
           {filteredTodos.map((todo) => (
             <li
               key={todo.id}
-              className="rounded-2xl border border-black/[.08] p-4 dark:border-white/[.145]"
+              className="group rounded-2xl border border-slate-800 bg-slate-900/70 p-4 shadow-lg shadow-black/5 transition hover:border-slate-700 sm:p-5"
             >
               {editingId === todo.id ? (
-                <div className="flex flex-col gap-3">
-                  <label className="flex flex-col gap-2 text-sm font-medium text-black dark:text-zinc-50">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-400">
+                      Edit task
+                    </p>
+                    <span className="text-xs text-slate-500">Editing</span>
+                  </div>
+
+                  <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
                     Title
                     <input
                       type="text"
                       value={editTitle}
                       onChange={(event) => setEditTitle(event.target.value)}
                       disabled={isUpdating}
-                      className="rounded-lg border border-black/[.12] bg-transparent px-3 py-2 font-normal outline-none focus:border-black dark:border-white/[.2] dark:focus:border-white"
+                      className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </label>
 
-                  <label className="flex flex-col gap-2 text-sm font-medium text-black dark:text-zinc-50">
+                  <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
                     Description
                     <textarea
                       value={editDescription}
                       onChange={(event) => setEditDescription(event.target.value)}
                       disabled={isUpdating}
                       rows={3}
-                      className="resize-y rounded-lg border border-black/[.12] bg-transparent px-3 py-2 font-normal outline-none focus:border-black dark:border-white/[.2] dark:focus:border-white"
+                      className="resize-y rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 py-3 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </label>
 
-                  <label className="flex items-center gap-2 text-sm text-black dark:text-zinc-50">
+                  <label className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/40 px-3.5 text-sm text-slate-300">
                     <input
                       type="checkbox"
                       checked={editCompleted}
                       onChange={(event) => setEditCompleted(event.target.checked)}
                       disabled={isUpdating}
+                      className="size-4 accent-indigo-500"
                     />
-                    Completed
+                    Mark as completed
                   </label>
 
                   {updateError && (
-                    <p className="text-sm text-red-600">{updateError}</p>
+                    <p role="alert" className="text-sm text-rose-300">{updateError}</p>
                   )}
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <button
                       type="button"
                       onClick={() => saveTodo(todo.id)}
                       disabled={isUpdating}
-                      className="rounded-lg bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-10 rounded-xl bg-indigo-500 px-4 text-sm font-semibold text-white transition hover:bg-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-400/25 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
                     >
-                      {isUpdating ? "Saving..." : "Save"}
+                      {isUpdating ? "Saving..." : "Save changes"}
                     </button>
                     <button
                       type="button"
                       onClick={cancelEditing}
                       disabled={isUpdating}
-                      className="rounded-lg border border-black/[.12] px-3 py-2 text-sm font-medium text-black dark:border-white/[.2] dark:text-zinc-50"
+                      className="min-h-10 rounded-xl border border-slate-700 px-4 text-sm font-medium text-slate-300 transition hover:border-slate-600 hover:text-white focus:outline-none focus:ring-4 focus:ring-indigo-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -275,23 +322,32 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
                 </div>
               ) : (
                 <>
-                  <div className="flex items-start justify-between gap-4">
-                    <h3 className="font-medium text-black dark:text-zinc-50">
-                      {todo.title}
-                    </h3>
-                    <span className="shrink-0 text-sm text-zinc-600 dark:text-zinc-400">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-base font-semibold text-white">
+                        {todo.title}
+                      </h3>
+                      <p className="mt-2 break-words text-sm leading-6 text-slate-400">
+                        {todo.description || "No description provided."}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex w-fit shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
+                        todo.completed
+                          ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+                          : "border-amber-500/20 bg-amber-500/10 text-amber-300"
+                      }`}
+                    >
                       {todo.completed ? "Completed" : "Pending"}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                    {todo.description || "No description"}
-                  </p>
-                  <div className="mt-3 flex gap-2">
+
+                  <div className="mt-4 flex flex-col gap-2 border-t border-slate-800 pt-4 sm:flex-row">
                     <button
                       type="button"
                       onClick={() => startEditing(todo)}
                       disabled={deletingId !== null}
-                      className="rounded-lg border border-black/[.12] px-3 py-2 text-sm font-medium text-black disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[.2] dark:text-zinc-50"
+                      className="min-h-10 rounded-xl border border-slate-700 px-4 text-sm font-medium text-slate-300 transition hover:border-slate-600 hover:text-white focus:outline-none focus:ring-4 focus:ring-indigo-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Edit
                     </button>
@@ -299,7 +355,7 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
                       type="button"
                       onClick={() => deleteTodo(todo)}
                       disabled={deletingId !== null}
-                      className="rounded-lg border border-red-600 px-3 py-2 text-sm font-medium text-red-600 transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-10 rounded-xl border border-rose-500/30 px-4 text-sm font-medium text-rose-300 transition hover:border-rose-400/60 hover:bg-rose-500/10 focus:outline-none focus:ring-4 focus:ring-rose-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {deletingId === todo.id ? "Deleting..." : "Delete"}
                     </button>

@@ -56,58 +56,61 @@ export default function TodoForm({ onCreated }: TodoFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-black/[.08] p-6 dark:border-white/[.145]"
+      className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-xl shadow-black/10 sm:p-6"
     >
-      <div>
-        <h2 className="text-xl font-semibold text-black dark:text-zinc-50">
-          Create a todo
-        </h2>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Add a task to your list.
+      <div className="mb-6">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-400">
+          New task
+        </p>
+        <h2 className="text-xl font-semibold text-white">Create a todo</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-400">
+          Add a clear next step to your workspace.
         </p>
       </div>
 
-      <label className="flex flex-col gap-2 text-sm font-medium text-black dark:text-zinc-50">
-        Title
-        <input
-          type="text"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          required
-          disabled={isSubmitting}
-          placeholder="Enter a todo title"
-          className="rounded-lg border border-black/[.12] bg-transparent px-3 py-2 font-normal outline-none focus:border-black dark:border-white/[.2] dark:focus:border-white"
-        />
-      </label>
+      <div className="space-y-4">
+        <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
+          Title <span className="text-indigo-400">*</span>
+          <input
+            type="text"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            required
+            disabled={isSubmitting}
+            placeholder="e.g. Plan tomorrow's priorities"
+            className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white outline-none transition placeholder:text-slate-600 hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+        </label>
 
-      <label className="flex flex-col gap-2 text-sm font-medium text-black dark:text-zinc-50">
-        Description
-        <textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          disabled={isSubmitting}
-          placeholder="Optional description"
-          rows={4}
-          className="resize-y rounded-lg border border-black/[.12] bg-transparent px-3 py-2 font-normal outline-none focus:border-black dark:border-white/[.2] dark:focus:border-white"
-        />
-      </label>
+        <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
+          Description
+          <textarea
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            disabled={isSubmitting}
+            placeholder="Add helpful context (optional)"
+            rows={4}
+            className="resize-y rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+        </label>
+      </div>
 
       <button
         type="submit"
         disabled={isSubmitting}
-        className="rounded-lg bg-foreground px-4 py-2 font-medium text-background transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-500 px-4 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-400/25 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none"
       >
         {isSubmitting ? "Creating..." : "Create todo"}
       </button>
 
       {feedback && (
         <p
-          role="status"
-          className={
+          role={feedback.type === "error" ? "alert" : "status"}
+          className={`mt-4 rounded-lg border px-3 py-2.5 text-sm ${
             feedback.type === "success"
-              ? "text-sm text-green-600"
-              : "text-sm text-red-600"
-          }
+              ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+              : "border-rose-500/20 bg-rose-500/10 text-rose-300"
+          }`}
         >
           {feedback.message}
         </p>
