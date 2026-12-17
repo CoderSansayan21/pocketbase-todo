@@ -3610,6 +3610,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"pocketbase@npm:^0.29.0":
+  version: 0.29.0
+  resolution: "pocketbase@npm:0.29.0"
+  checksum: 10c0/612c8357fefda1168e0106434ca17d9c1ec3705cd7aae18f2dc7cd9d90080e84563916761e466993ef23250749954e78e1abd38242661011b85277b4beb5313e
+  languageName: node
+  linkType: hard
+
 "possible-typed-array-names@npm:^1.0.0, possible-typed-array-names@npm:^1.1.0":
   version: 1.1.0
   resolution: "possible-typed-array-names@npm:1.1.0"
@@ -4208,6 +4215,7 @@ __metadata:
     eslint: "npm:^10"
     eslint-config-next: "npm:16.5.2"
     next: "npm:16.5.2"
+    pocketbase: "npm:^0.29.0"
     react: "npm:19.3.1"
     react-dom: "npm:19.3.1"
     tailwindcss: "npm:4.3.3"
