@@ -9,6 +9,8 @@ type TodoListProps = {
   onUpdated?: () => void;
 };
 
+type StatusFilter = "all" | "pending" | "completed";
+
 export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -21,6 +23,8 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   useEffect(() => {
     let isCurrent = true;
@@ -132,11 +136,56 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
     }
   }
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const filteredTodos = todos.filter((todo) => {
+    const matchesSearch =
+      !normalizedSearch ||
+      todo.title.toLowerCase().includes(normalizedSearch) ||
+      todo.description.toLowerCase().includes(normalizedSearch);
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "completed" && todo.completed) ||
+      (statusFilter === "pending" && !todo.completed);
+
+    return matchesSearch && matchesStatus;
+  });
+
   return (
     <section className="flex w-full max-w-md flex-col gap-4" aria-live="polite">
       <h2 className="text-xl font-semibold text-black dark:text-zinc-50">
         Todos
       </h2>
+
+      <div className="flex flex-col gap-3">
+        <label className="flex flex-col gap-2 text-sm font-medium text-black dark:text-zinc-50">
+          Search todos
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search by title or description"
+            className="rounded-lg border border-black/[.12] bg-transparent px-3 py-2 font-normal outline-none focus:border-black dark:border-white/[.2] dark:focus:border-white"
+          />
+        </label>
+
+        <div className="flex flex-wrap gap-2" aria-label="Filter todos">
+          {(["all", "pending", "completed"] as const).map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => setStatusFilter(filter)}
+              aria-pressed={statusFilter === filter}
+              className={`rounded-lg border px-3 py-2 text-sm font-medium capitalize transition-opacity hover:opacity-80 ${
+                statusFilter === filter
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-black/[.12] text-black dark:border-white/[.2] dark:text-zinc-50"
+              }`}
+            >
+              {filter}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {isLoading && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -154,9 +203,15 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
         </p>
       )}
 
-      {!isLoading && !error && todos.length > 0 && (
+      {!isLoading && !error && todos.length > 0 && filteredTodos.length === 0 && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          No matching todos found.
+        </p>
+      )}
+
+      {!isLoading && !error && filteredTodos.length > 0 && (
         <ul className="flex flex-col gap-3">
-          {todos.map((todo) => (
+          {filteredTodos.map((todo) => (
             <li
               key={todo.id}
               className="rounded-2xl border border-black/[.08] p-4 dark:border-white/[.145]"
