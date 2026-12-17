@@ -6,12 +6,19 @@ import type { Todo } from "@/src/types/todo";
 
 type TodoListProps = {
   refreshKey?: number;
+  onUpdated?: () => void;
 };
 
-export default function TodoList({ refreshKey = 0 }: TodoListProps) {
+export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editCompleted, setEditCompleted] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -50,6 +57,54 @@ export default function TodoList({ refreshKey = 0 }: TodoListProps) {
     };
   }, [refreshKey]);
 
+  function startEditing(todo: Todo) {
+    setEditingId(todo.id);
+    setEditTitle(todo.title);
+    setEditDescription(todo.description);
+    setEditCompleted(todo.completed);
+    setUpdateError(null);
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setUpdateError(null);
+  }
+
+  async function saveTodo(todoId: string) {
+    const trimmedTitle = editTitle.trim();
+    if (!trimmedTitle) {
+      setUpdateError("A title is required.");
+      return;
+    }
+
+    setIsUpdating(true);
+    setUpdateError(null);
+
+    try {
+      const updatedTodo = await pb.collection("todos").update<Todo>(todoId, {
+        title: trimmedTitle,
+        description: editDescription.trim(),
+        completed: editCompleted,
+      });
+
+      setTodos((currentTodos) =>
+        currentTodos.map((todo) =>
+          todo.id === todoId ? updatedTodo : todo,
+        ),
+      );
+      setEditingId(null);
+      onUpdated?.();
+    } catch (requestError) {
+      setUpdateError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to update the todo. Please try again.",
+      );
+    } finally {
+      setIsUpdating(false);
+    }
+  }
+
   return (
     <section className="flex w-full max-w-md flex-col gap-4" aria-live="polite">
       <h2 className="text-xl font-semibold text-black dark:text-zinc-50">
@@ -77,17 +132,85 @@ export default function TodoList({ refreshKey = 0 }: TodoListProps) {
               key={todo.id}
               className="rounded-2xl border border-black/[.08] p-4 dark:border-white/[.145]"
             >
-              <div className="flex items-start justify-between gap-4">
-                <h3 className="font-medium text-black dark:text-zinc-50">
-                  {todo.title}
-                </h3>
-                <span className="shrink-0 text-sm text-zinc-600 dark:text-zinc-400">
-                  {todo.completed ? "Completed" : "Pending"}
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                {todo.description || "No description"}
-              </p>
+              {editingId === todo.id ? (
+                <div className="flex flex-col gap-3">
+                  <label className="flex flex-col gap-2 text-sm font-medium text-black dark:text-zinc-50">
+                    Title
+                    <input
+                      type="text"
+                      value={editTitle}
+                      onChange={(event) => setEditTitle(event.target.value)}
+                      disabled={isUpdating}
+                      className="rounded-lg border border-black/[.12] bg-transparent px-3 py-2 font-normal outline-none focus:border-black dark:border-white/[.2] dark:focus:border-white"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-2 text-sm font-medium text-black dark:text-zinc-50">
+                    Description
+                    <textarea
+                      value={editDescription}
+                      onChange={(event) => setEditDescription(event.target.value)}
+                      disabled={isUpdating}
+                      rows={3}
+                      className="resize-y rounded-lg border border-black/[.12] bg-transparent px-3 py-2 font-normal outline-none focus:border-black dark:border-white/[.2] dark:focus:border-white"
+                    />
+                  </label>
+
+                  <label className="flex items-center gap-2 text-sm text-black dark:text-zinc-50">
+                    <input
+                      type="checkbox"
+                      checked={editCompleted}
+                      onChange={(event) => setEditCompleted(event.target.checked)}
+                      disabled={isUpdating}
+                    />
+                    Completed
+                  </label>
+
+                  {updateError && (
+                    <p className="text-sm text-red-600">{updateError}</p>
+                  )}
+
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => saveTodo(todo.id)}
+                      disabled={isUpdating}
+                      className="rounded-lg bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isUpdating ? "Saving..." : "Save"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelEditing}
+                      disabled={isUpdating}
+                      className="rounded-lg border border-black/[.12] px-3 py-2 text-sm font-medium text-black dark:border-white/[.2] dark:text-zinc-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-4">
+                    <h3 className="font-medium text-black dark:text-zinc-50">
+                      {todo.title}
+                    </h3>
+                    <span className="shrink-0 text-sm text-zinc-600 dark:text-zinc-400">
+                      {todo.completed ? "Completed" : "Pending"}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                    {todo.description || "No description"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => startEditing(todo)}
+                    className="mt-3 rounded-lg border border-black/[.12] px-3 py-2 text-sm font-medium text-black dark:border-white/[.2] dark:text-zinc-50"
+                  >
+                    Edit
+                  </button>
+                </>
+              )}
             </li>
           ))}
         </ul>

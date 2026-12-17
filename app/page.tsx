@@ -71,7 +71,10 @@ export default function Home() {
           </a>
         </div>
         <TodoForm onCreated={() => setRefreshKey((key) => key + 1)} />
-        <TodoList refreshKey={refreshKey} />
+        <TodoList
+          refreshKey={refreshKey}
+          onUpdated={() => setRefreshKey((key) => key + 1)}
+        />
       </main>
     </div>
   );
