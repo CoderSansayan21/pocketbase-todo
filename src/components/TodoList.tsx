@@ -19,6 +19,8 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
   const [editCompleted, setEditCompleted] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -105,6 +107,31 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
     }
   }
 
+  async function deleteTodo(todo: Todo) {
+    if (!window.confirm(`Delete "${todo.title}"?`)) {
+      return;
+    }
+
+    setDeletingId(todo.id);
+    setDeleteError(null);
+
+    try {
+      await pb.collection("todos").delete(todo.id);
+      setTodos((currentTodos) =>
+        currentTodos.filter((currentTodo) => currentTodo.id !== todo.id),
+      );
+      onUpdated?.();
+    } catch (requestError) {
+      setDeleteError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to delete the todo. Please try again.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <section className="flex w-full max-w-md flex-col gap-4" aria-live="polite">
       <h2 className="text-xl font-semibold text-black dark:text-zinc-50">
@@ -118,6 +145,8 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
       )}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
+
+      {deleteError && <p className="text-sm text-red-600">{deleteError}</p>}
 
       {!isLoading && !error && todos.length === 0 && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -202,13 +231,24 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
                   <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
                     {todo.description || "No description"}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => startEditing(todo)}
-                    className="mt-3 rounded-lg border border-black/[.12] px-3 py-2 text-sm font-medium text-black dark:border-white/[.2] dark:text-zinc-50"
-                  >
-                    Edit
-                  </button>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startEditing(todo)}
+                      disabled={deletingId !== null}
+                      className="rounded-lg border border-black/[.12] px-3 py-2 text-sm font-medium text-black disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[.2] dark:text-zinc-50"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteTodo(todo)}
+                      disabled={deletingId !== null}
+                      className="rounded-lg border border-red-600 px-3 py-2 text-sm font-medium text-red-600 transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {deletingId === todo.id ? "Deleting..." : "Delete"}
+                    </button>
+                  </div>
                 </>
               )}
             </li>
