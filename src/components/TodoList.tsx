@@ -1,21 +1,84 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import pb from "@/src/lib/pocketbase";
-import type { Todo } from "@/src/types/todo";
+import type {
+  Todo,
+  TodoPriority,
+  TodoStatus,
+} from "@/src/types/todo";
 
 type TodoListProps = {
   refreshKey?: number;
-  onUpdated?: () => void;
+  onUpdated?: (message: string) => void;
 };
 
-type StatusFilter = "all" | "pending" | "completed";
+type StatusFilter = "all" | TodoStatus;
+type PriorityFilter = "all" | TodoPriority;
 
-const filterOptions: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All" },
+const statusOptions: { value: TodoStatus; label: string }[] = [
   { value: "pending", label: "Pending" },
+  { value: "in_progress", label: "In Progress" },
   { value: "completed", label: "Completed" },
 ];
+
+const priorityOptions: { value: TodoPriority; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
+
+function isTodoStatus(value: unknown): value is TodoStatus {
+  return value === "pending" || value === "in_progress" || value === "completed";
+}
+
+function isTodoPriority(value: unknown): value is TodoPriority {
+  return value === "low" || value === "medium" || value === "high";
+}
+
+function normalizeTodo(record: Todo): Todo {
+  const recordStatus = (record as Partial<Todo>).status;
+  const status = isTodoStatus(recordStatus)
+    ? recordStatus
+    : record.completed
+      ? "completed"
+      : "pending";
+
+  return {
+    ...record,
+    description: record.description ?? "",
+    status,
+    completed: status === "completed",
+    priority: isTodoPriority((record as Partial<Todo>).priority)
+      ? (record as Partial<Todo>).priority!
+      : "medium",
+    due_date:
+      typeof (record as Partial<Todo>).due_date === "string"
+        ? (record as Partial<Todo>).due_date!.slice(0, 10)
+        : "",
+  };
+}
+
+function getTodayDate() {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+function formatDueDate(dueDate: string) {
+  if (!dueDate) return "";
+
+  return new Date(`${dueDate}T00:00:00`).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function statusLabel(status: TodoStatus) {
+  return statusOptions.find((option) => option.value === status)?.label ?? status;
+}
 
 export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
   const [todos, setTodos] = useState<Todo[]>([]);
@@ -24,13 +87,25 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
-  const [editCompleted, setEditCompleted] = useState(false);
+  const [editStatus, setEditStatus] = useState<TodoStatus>("pending");
+  const [editPriority, setEditPriority] = useState<TodoPriority>("medium");
+  const [editDueDate, setEditDueDate] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [completingId, setCompletingId] = useState<string | null>(null);
+  const [completionError, setCompletionError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
+  const dueDateInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (dueDateInputRef.current) {
+      dueDateInputRef.current.min = getTodayDate();
+    }
+  }, []);
 
   useEffect(() => {
     let isCurrent = true;
@@ -45,7 +120,7 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
         });
 
         if (isCurrent) {
-          setTodos(records);
+          setTodos(records.map(normalizeTodo));
         }
       } catch (requestError) {
         if (isCurrent) {
@@ -73,7 +148,9 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
     setEditingId(todo.id);
     setEditTitle(todo.title);
     setEditDescription(todo.description);
-    setEditCompleted(todo.completed);
+    setEditStatus(todo.status);
+    setEditPriority(todo.priority);
+    setEditDueDate(todo.due_date);
     setUpdateError(null);
   }
 
@@ -89,6 +166,11 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
       return;
     }
 
+    if (editDueDate && editDueDate < getTodayDate()) {
+      setUpdateError("Due date cannot be in the past.");
+      return;
+    }
+
     setIsUpdating(true);
     setUpdateError(null);
 
@@ -96,19 +178,24 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
       const updatedTodo = await pb.collection("todos").update<Todo>(todoId, {
         title: trimmedTitle,
         description: editDescription.trim(),
-        completed: editCompleted,
+        status: editStatus,
+        completed: editStatus === "completed",
+        priority: editPriority,
+        due_date: editDueDate,
       });
 
       setTodos((currentTodos) =>
-        currentTodos.map((todo) => (todo.id === todoId ? updatedTodo : todo)),
+        currentTodos.map((todo) =>
+          todo.id === todoId ? normalizeTodo(updatedTodo) : todo,
+        ),
       );
       setEditingId(null);
-      onUpdated?.();
+      onUpdated?.("Task updated successfully");
     } catch (requestError) {
       setUpdateError(
         requestError instanceof Error
           ? requestError.message
-          : "Unable to update the todo. Please try again.",
+          : "Unable to update the task. Please try again.",
       );
     } finally {
       setIsUpdating(false);
@@ -128,15 +215,46 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
       setTodos((currentTodos) =>
         currentTodos.filter((currentTodo) => currentTodo.id !== todo.id),
       );
-      onUpdated?.();
+      onUpdated?.("Task deleted successfully");
     } catch (requestError) {
       setDeleteError(
         requestError instanceof Error
           ? requestError.message
-          : "Unable to delete the todo. Please try again.",
+          : "Unable to delete the task. Please try again.",
       );
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function completeTodo(todo: Todo) {
+    if (todo.status === "completed") {
+      return;
+    }
+
+    setCompletingId(todo.id);
+    setCompletionError(null);
+
+    try {
+      const completedTodo = await pb.collection("todos").update<Todo>(todo.id, {
+        status: "completed",
+        completed: true,
+      });
+
+      setTodos((currentTodos) =>
+        currentTodos.map((currentTodo) =>
+          currentTodo.id === todo.id ? normalizeTodo(completedTodo) : currentTodo,
+        ),
+      );
+      onUpdated?.("Task completed successfully");
+    } catch (requestError) {
+      setCompletionError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to complete the task. Please try again.",
+      );
+    } finally {
+      setCompletingId(null);
     }
   }
 
@@ -147,11 +265,11 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
       todo.title.toLowerCase().includes(normalizedSearch) ||
       todo.description.toLowerCase().includes(normalizedSearch);
     const matchesStatus =
-      statusFilter === "all" ||
-      (statusFilter === "completed" && todo.completed) ||
-      (statusFilter === "pending" && !todo.completed);
+      statusFilter === "all" || todo.status === statusFilter;
+    const matchesPriority =
+      priorityFilter === "all" || todo.priority === priorityFilter;
 
-    return matchesSearch && matchesStatus;
+    return matchesSearch && matchesStatus && matchesPriority;
   });
 
   return (
@@ -175,36 +293,68 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
       <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 shadow-xl shadow-black/10 sm:p-5">
         <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
           Search todos
-          <div className="relative">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500" aria-hidden="true">
-              ⌕
-            </span>
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search by title or description"
-              className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 py-2 pl-9 pr-3.5 text-sm text-white outline-none transition placeholder:text-slate-600 hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15"
-            />
-          </div>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search by title or description"
+            className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white outline-none transition placeholder:text-slate-600 hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15"
+          />
         </label>
 
-        <div className="mt-4 flex flex-wrap gap-2" aria-label="Filter todos">
-          {filterOptions.map((filter) => (
-            <button
-              key={filter.value}
-              type="button"
-              onClick={() => setStatusFilter(filter.value)}
-              aria-pressed={statusFilter === filter.value}
-              className={`min-h-10 rounded-lg border px-3.5 text-sm font-medium transition focus:outline-none focus:ring-4 focus:ring-indigo-400/20 ${
-                statusFilter === filter.value
-                  ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-200"
-                  : "border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-200"
-              }`}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+              Status
+            </p>
+            <div className="flex flex-wrap gap-2" aria-label="Filter by status">
+              <button
+                type="button"
+                onClick={() => setStatusFilter("all")}
+                aria-pressed={statusFilter === "all"}
+                className={`min-h-10 rounded-lg border px-3 text-sm font-medium transition focus:outline-none focus:ring-4 focus:ring-indigo-400/20 ${
+                  statusFilter === "all"
+                    ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-200"
+                    : "border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                }`}
+              >
+                All
+              </button>
+              {statusOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setStatusFilter(option.value)}
+                  aria-pressed={statusFilter === option.value}
+                  className={`min-h-10 rounded-lg border px-3 text-sm font-medium transition focus:outline-none focus:ring-4 focus:ring-indigo-400/20 ${
+                    statusFilter === option.value
+                      ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-200"
+                      : "border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="flex flex-col gap-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+            Priority
+            <select
+              value={priorityFilter}
+              onChange={(event) =>
+                setPriorityFilter(event.target.value as PriorityFilter)
+              }
+              className="min-h-10 rounded-lg border border-slate-700 bg-slate-950/70 px-3 text-sm font-medium normal-case tracking-normal text-slate-200 outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15"
             >
-              {filter.label}
-            </button>
-          ))}
+              <option value="all">All priorities</option>
+              {priorityOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label} priority
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
@@ -228,6 +378,12 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
         </p>
       )}
 
+      {completionError && (
+        <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          {completionError}
+        </p>
+      )}
+
       {!isLoading && !error && todos.length === 0 && (
         <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/30 px-5 py-10 text-center">
           <p className="text-base font-medium text-slate-200">No todos yet</p>
@@ -243,7 +399,7 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
             No matching todos
           </p>
           <p className="mt-1 text-sm text-slate-500">
-            Try a different search or status filter.
+            Try a different search, status, or priority filter.
           </p>
         </div>
       )}
@@ -286,19 +442,60 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
                     />
                   </label>
 
-                  <label className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/40 px-3.5 text-sm text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={editCompleted}
-                      onChange={(event) => setEditCompleted(event.target.checked)}
-                      disabled={isUpdating}
-                      className="size-4 accent-indigo-500"
-                    />
-                    Mark as completed
-                  </label>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
+                      Status
+                      <select
+                        value={editStatus}
+                        onChange={(event) =>
+                          setEditStatus(event.target.value as TodoStatus)
+                        }
+                        disabled={isUpdating}
+                        className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {statusOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
+                      Priority
+                      <select
+                        value={editPriority}
+                        onChange={(event) =>
+                          setEditPriority(event.target.value as TodoPriority)
+                        }
+                        disabled={isUpdating}
+                        className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {priorityOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
+                      Due date
+                      <input
+                        type="date"
+                        value={editDueDate}
+                        ref={dueDateInputRef}
+                        onChange={(event) => setEditDueDate(event.target.value)}
+                        disabled={isUpdating}
+                        className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
+                      />
+                    </label>
+                  </div>
 
                   {updateError && (
-                    <p role="alert" className="text-sm text-rose-300">{updateError}</p>
+                    <p role="alert" className="text-sm text-rose-300">
+                      {updateError}
+                    </p>
                   )}
 
                   <div className="flex flex-col gap-2 sm:flex-row">
@@ -333,28 +530,69 @@ export default function TodoList({ refreshKey = 0, onUpdated }: TodoListProps) {
                     </div>
                     <span
                       className={`inline-flex w-fit shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
-                        todo.completed
+                        todo.status === "completed"
                           ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
-                          : "border-amber-500/20 bg-amber-500/10 text-amber-300"
+                          : todo.status === "in_progress"
+                            ? "border-sky-500/20 bg-sky-500/10 text-sky-300"
+                            : "border-amber-500/20 bg-amber-500/10 text-amber-300"
                       }`}
                     >
-                      {todo.completed ? "Completed" : "Pending"}
+                      {statusLabel(todo.status)}
                     </span>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                        todo.priority === "high"
+                          ? "border-rose-500/20 bg-rose-500/10 text-rose-300"
+                          : todo.priority === "medium"
+                            ? "border-violet-500/20 bg-violet-500/10 text-violet-300"
+                            : "border-slate-700 bg-slate-800/60 text-slate-400"
+                      }`}
+                    >
+                      {todo.priority.charAt(0).toUpperCase() + todo.priority.slice(1)} priority
+                    </span>
+                    {todo.due_date && (
+                      <span className="rounded-full border border-slate-700 bg-slate-950/40 px-2.5 py-1 text-xs text-slate-400">
+                        Due {formatDueDate(todo.due_date)}
+                      </span>
+                    )}
                   </div>
 
                   <div className="mt-4 flex flex-col gap-2 border-t border-slate-800 pt-4 sm:flex-row">
                     <button
                       type="button"
                       onClick={() => startEditing(todo)}
-                      disabled={deletingId !== null}
+                      disabled={deletingId !== null || completingId !== null}
                       className="min-h-10 rounded-xl border border-slate-700 px-4 text-sm font-medium text-slate-300 transition hover:border-slate-600 hover:text-white focus:outline-none focus:ring-4 focus:ring-indigo-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Edit
                     </button>
                     <button
                       type="button"
+                      onClick={() => completeTodo(todo)}
+                      disabled={
+                        todo.status === "completed" ||
+                        deletingId !== null ||
+                        completingId !== null
+                      }
+                      className={`min-h-10 rounded-xl border px-4 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-60 ${
+                        todo.status === "completed"
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                          : "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+                      }`}
+                    >
+                      {todo.status === "completed"
+                        ? "Completed"
+                        : completingId === todo.id
+                          ? "Completing..."
+                          : "Complete"}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => deleteTodo(todo)}
-                      disabled={deletingId !== null}
+                      disabled={deletingId !== null || completingId !== null}
                       className="min-h-10 rounded-xl border border-rose-500/30 px-4 text-sm font-medium text-rose-300 transition hover:border-rose-400/60 hover:bg-rose-500/10 focus:outline-none focus:ring-4 focus:ring-rose-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {deletingId === todo.id ? "Deleting..." : "Delete"}

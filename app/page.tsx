@@ -1,11 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { useEffect } from "react";
 import TodoForm from "@/src/components/TodoForm";
 import TodoList from "@/src/components/TodoList";
 
 export default function Home() {
   const [refreshKey, setRefreshKey] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const timeout = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
 
   function refreshTodos() {
     setRefreshKey((key) => key + 1);
@@ -45,14 +54,37 @@ export default function Home() {
         </section>
 
         <div className="grid flex-1 items-start gap-6 pb-8 lg:grid-cols-[minmax(280px,0.75fr)_minmax(0,1.25fr)]">
-          <TodoForm onCreated={refreshTodos} />
-          <TodoList refreshKey={refreshKey} onUpdated={refreshTodos} />
+          <TodoForm
+            onCreated={() => {
+              refreshTodos();
+              setToast("Task created successfully");
+            }}
+          />
+          <TodoList
+            refreshKey={refreshKey}
+            onUpdated={(message) => {
+              refreshTodos();
+              setToast(message);
+            }}
+          />
         </div>
 
         <footer className="border-t border-slate-800 pt-5 text-xs text-slate-500">
           Built for small steps and steady progress.
         </footer>
       </div>
+
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-4 right-4 z-50 flex max-w-[calc(100%-2rem)] items-center gap-3 rounded-xl border border-emerald-500/25 bg-slate-900 px-4 py-3 text-sm font-medium text-emerald-300 shadow-2xl shadow-black/30 sm:bottom-6 sm:right-6"
+        >
+          <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500/15 text-xs">
+            ✓
+          </span>
+          {toast}
+        </div>
+      )}
     </main>
   );
 }

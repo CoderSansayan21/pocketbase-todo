@@ -1,21 +1,50 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import pb from "@/src/lib/pocketbase";
-import type { Todo } from "@/src/types/todo";
+import type { Todo, TodoPriority, TodoStatus } from "@/src/types/todo";
 
 type TodoFormProps = {
   onCreated?: () => void;
 };
 
+const priorityOptions: { value: TodoPriority; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
+
+const statusOptions: { value: TodoStatus; label: string }[] = [
+  { value: "pending", label: "Pending" },
+  { value: "in_progress", label: "In Progress" },
+  { value: "completed", label: "Completed" },
+];
+
+function getTodayDate() {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
 export default function TodoForm({ onCreated }: TodoFormProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [status, setStatus] = useState<TodoStatus>("pending");
+  const [priority, setPriority] = useState<TodoPriority>("medium");
+  const [dueDate, setDueDate] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
+  const dueDateInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (dueDateInputRef.current) {
+      dueDateInputRef.current.min = getTodayDate();
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,6 +55,11 @@ export default function TodoForm({ onCreated }: TodoFormProps) {
       return;
     }
 
+    if (dueDate && dueDate < getTodayDate()) {
+      setFeedback({ type: "error", message: "Due date cannot be in the past." });
+      return;
+    }
+
     setIsSubmitting(true);
     setFeedback(null);
 
@@ -33,20 +67,26 @@ export default function TodoForm({ onCreated }: TodoFormProps) {
       await pb.collection("todos").create<Todo>({
         title: trimmedTitle,
         description: description.trim(),
-        completed: false,
+        completed: status === "completed",
+        status,
+        priority,
+        due_date: dueDate,
       });
 
       setTitle("");
       setDescription("");
+      setStatus("pending");
+      setPriority("medium");
+      setDueDate("");
       onCreated?.();
-      setFeedback({ type: "success", message: "Todo created successfully." });
+      setFeedback({ type: "success", message: "Task created successfully" });
     } catch (error) {
       setFeedback({
         type: "error",
         message:
           error instanceof Error
             ? error.message
-            : "Unable to create the todo. Please try again.",
+            : "Unable to create the task. Please try again.",
       });
     } finally {
       setIsSubmitting(false);
@@ -93,6 +133,52 @@ export default function TodoForm({ onCreated }: TodoFormProps) {
             className="resize-y rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </label>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
+            Status
+            <select
+              value={status}
+              onChange={(event) => setStatus(event.target.value as TodoStatus)}
+              disabled={isSubmitting}
+              className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {statusOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
+            Priority
+            <select
+              value={priority}
+              onChange={(event) => setPriority(event.target.value as TodoPriority)}
+              disabled={isSubmitting}
+              className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {priorityOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-2 text-sm font-medium text-slate-200">
+            Due date
+            <input
+              type="date"
+              value={dueDate}
+              ref={dueDateInputRef}
+              onChange={(event) => setDueDate(event.target.value)}
+              disabled={isSubmitting}
+              className="min-h-11 rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white outline-none transition hover:border-slate-600 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-400/15 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </label>
+        </div>
       </div>
 
       <button
