@@ -4,7 +4,11 @@ import { FormEvent, useState } from "react";
 import pb from "@/src/lib/pocketbase";
 import type { Todo } from "@/src/types/todo";
 
-export default function TodoForm() {
+type TodoFormProps = {
+  onCreated?: () => void;
+};
+
+export default function TodoForm({ onCreated }: TodoFormProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -34,6 +38,7 @@ export default function TodoForm() {
 
       setTitle("");
       setDescription("");
+      onCreated?.();
       setFeedback({ type: "success", message: "Todo created successfully." });
     } catch (error) {
       setFeedback({
